@@ -2,20 +2,20 @@
 
 ## Northern Trust — Document Intelligence Platform (DIP) Architecture
 
-The DIP processed insurance documents through an event-driven pipeline. Azure Functions handled the individual processing stages, with Azure Service Bus connecting them and moving work between stages.
+The DIP processed insurance documents through an event-driven pipeline. Preprocessing included PDF conversion, page splitting, and OCR generation with Azure Document Intelligence. After classification identified the document type, its matching template was passed with the OCR text to the LLM for field extraction. Azure Functions handled the individual processing stages, with Azure Service Bus connecting them and moving work between stages.
 
 ```mermaid
 flowchart TD
-    Start([Start: document received]) --> Prep[Preprocessing<br/>PDF conversion, page splitting, etc.]
+    Start([Start: document received]) --> Prep[Preprocessing<br/>PDF conversion, page splitting + OCR generation<br/>Azure Document Intelligence prebuilt Read / Layout models]
     Prep --> Classify[Classification<br/>identify document type]
-    Classify --> DI[Extraction<br/>Azure Document Intelligence<br/>prebuilt Read / Layout models]
-    DI --> Size{Large document?}
-    Size -- No --> Fields[Structured extraction output]
-    Size -- Yes --> Chunk[Chunk document text]
+    Classify --> Size{Large document?}
+    Size -- No --> Extract[Extraction<br/>Pass OCR text + matching document-type template<br/>to the LLM for field extraction]
+    Extract --> Fields[Structured extraction output]
+    Size -- Yes --> Chunk[Chunk OCR text]
     Chunk --> Embed[Generate embeddings<br/>text-embedding-3-large]
     Embed --> Store[Store chunk embeddings<br/>Azure AI Search and/or Cosmos DB]
     Store --> Retrieve[For each document field:<br/>retrieve relevant context using<br/>embedding cosine similarity]
-    Retrieve --> Prompt[Build field query from<br/>system instructions + retrieved context<br/>+ document-field query]
+    Retrieve --> Prompt[Build field query from<br/>system instructions + retrieved context<br/>+ document-type template + field query]
     Prompt --> Generate[Generate response]
     Generate --> Append[Append field result<br/>to output JSON]
     Append --> More{More fields?}
@@ -34,7 +34,7 @@ For large documents, the advanced extraction path supplemented the standard docu
 1. Split the document text into chunks and create an embedding for each chunk using `text-embedding-3-large`.
 2. Store the embeddings in Azure AI Search and/or Cosmos DB.
 3. For each field to extract, use embedding similarity (cosine similarity) to retrieve the most relevant document context.
-4. Form a field-specific query using the retrieved context, system instructions, and the document-field query, then send it for a generated response.
+4. Form a field-specific query using the retrieved context, system instructions, the matching document-type template, and the document-field query, then send it to the LLM for a response.
 5. Append each response to the output JSON. Once all required fields are populated, continue through transformation, validation, and post-processing.
 
 In this flow, retrieval supplies relevant source context to the generation step; the generated field values are then checked and processed by the downstream pipeline.
@@ -327,7 +327,7 @@ The pipeline needed to take in large volumes of claim-related documents, run the
 - **Follow-up Question:** How did you handle a document that failed classification or extraction — retry, dead-letter, manual review?
   **Model Follow-up Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should describe the actual failure-handling approach used (e.g., Service Bus dead-letter queues, retry policies, manual review queue).
 - **Follow-up Question:** What Azure AI services specifically were part of this pipeline besides Document Intelligence?
-  **Model Follow-up Answer:** Based on the technologies listed for this project — Azure AI Document Intelligence for extracting data from documents, Azure AI Search for retrieval, Azure OpenAI for the generative/RAG piece, and Azure Functions for orchestrating pieces of the pipeline.
+  **Model Follow-up Answer:** Based on the technologies listed for this project — Azure AI Document Intelligence for generating OCR text and layout structure during preprocessing, Azure AI Search for retrieval, Azure OpenAI for template-guided field extraction and the generative/RAG piece, and Azure Functions for orchestrating the pipeline stages.
 
 **Resume Reference and Interview Context:**
 **Resume Trigger:** "Designed and implemented scalable document processing pipelines using Azure AI services for large volumes of claim-related documents."
@@ -340,7 +340,7 @@ The pipeline needed to take in large volumes of claim-related documents, run the
 **Question:** You mention integrating LLM-based APIs to enhance document understanding — what did that integration look like in practice?
 
 **Model Answer:**
-The idea was to use an LLM to go beyond basic extraction — things like understanding context within a document, or pulling out specific claim data points that a simpler rules-based extraction wouldn't handle well. In practice, that meant calling an LLM-based API (through Azure OpenAI) as part of the pipeline, feeding it document content or relevant extracted context, and using its output to identify and structure key claim data before it moved downstream.
+The idea was to use an LLM to go beyond basic extraction — things like understanding context within a document, or pulling out specific claim data points that a simpler rules-based extraction wouldn't handle well. In practice, that meant passing OCR text and the template for the classified document type to an LLM-based API through Azure OpenAI, then using its output to identify and structure key claim data before it moved downstream. For large documents, retrieved relevant context could also be included.
 
 **Key Points to Remember:**
 - Purpose: go beyond rules-based extraction using LLM understanding.
@@ -384,17 +384,17 @@ Python was the natural fit for the AI/GenAI side — things like the document pr
 **Question:** Azure AI Document Intelligence and Azure Functions are both listed as DIP technologies alongside Azure AI Search and Azure OpenAI. How did those specifically fit into the pipeline?
 
 **Model Answer:**
-For OCR and document extraction in DIP, we used Azure AI Document Intelligence with the prebuilt Layout and/or Read models. Those models gave us clean OCR text from PDFs and scanned documents, along with page elements and bounding-box coordinates for the extracted content. I used that OCR output and structure for the downstream classification and LLM-based document understanding steps. Azure Functions orchestrated the discrete pipeline stages — event-driven processing triggered as documents moved through the pipeline, especially after Service Bus was added as the messaging layer. Document Intelligence handled OCR and structural extraction, Azure OpenAI/RAG handled deeper understanding, and Functions tied the stages together.
+For OCR generation during preprocessing, we used Azure AI Document Intelligence with the prebuilt Layout and/or Read models. Those models gave us OCR text from PDFs and scanned documents, along with page elements and bounding-box coordinates. After classification identified the document type, its matching template was passed with the OCR text to the LLM for field extraction; for large documents, retrieved context could also be included. Azure Functions orchestrated the discrete pipeline stages — event-driven processing triggered as documents moved through the pipeline, especially after Service Bus was added as the messaging layer. Document Intelligence handled OCR and layout extraction, Azure OpenAI/RAG handled template-guided field extraction and deeper understanding, and Functions tied the stages together.
 
 **Key Points to Remember:**
-- Document Intelligence = OCR plus structural/text extraction from documents using prebuilt Read/Layout models.
+- Preprocessing: Document Intelligence's prebuilt Read/Layout models generate OCR text and document structure.
 - Bounding boxes = spatial coordinates for OCR elements, useful for traceability and page-level context.
-- Azure OpenAI/RAG = deeper contextual understanding beyond structural extraction.
+- Extraction: pass OCR text and the matching document-type template to the LLM for field extraction; include retrieved context for large documents.
 - Azure Functions = orchestration/glue between pipeline stages, event-driven off Service Bus.
 
 **Likely Follow-up Questions:**
 - **Follow-up Question:** Did you use pre-built models in Document Intelligence, or train/customize any models for these specific claim documents?
-  **Model Follow-up Answer:** For OCR generation, we used Azure Document Intelligence's prebuilt Layout/Read models. That gave us accurate OCR text and bounding boxes, so we did not need to state that a custom OCR model was used unless that was actually done for a separate document type or field-extraction need.
+  **Model Follow-up Answer:** For OCR generation during preprocessing, we used Azure Document Intelligence's prebuilt Layout/Read models. That gave us OCR text and bounding boxes; the classified document type's matching template was then passed with the OCR text to the LLM for field extraction.
 
 **Resume Reference and Interview Context:**
 **Resume Trigger:** "Technologies: ...Azure AI Search, Azure AI Document Intelligence, Azure Functions, Azure Service Bus..." (DIP).
@@ -858,8 +858,6 @@ I started as an intern at CDK Global, which turned into a full-time offer, and t
 
 ---
 
----
-
 ## Part 5: Question Prioritization
 
 ### Tier 1 — Must Prepare
@@ -1052,7 +1050,7 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 
 **10. Service-Level Depth**
 **Question:** Azure AI Document Intelligence and Azure Functions are both listed for DIP — how did those fit into the pipeline?
-**Model Answer:** Document Intelligence used the prebuilt Layout/Read models to generate clean OCR text and bounding boxes for PDFs and scanned documents. Azure Functions then orchestrated the pipeline stages, event-driven off Service Bus, and passed the extracted content into classification, LLM understanding, and downstream processing.
+**Model Answer:** Document Intelligence used the prebuilt Layout/Read models during preprocessing to generate OCR text and bounding boxes for PDFs and scanned documents. After classification, the matching document-type template and OCR text were passed to the LLM for field extraction. Azure Functions orchestrated the stages, event-driven off Service Bus, and carried the resulting structured data into downstream processing.
 *(Full detail: see Q11.)*
 
 **11. Cross-Stack Integration**
@@ -1106,8 +1104,6 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 
 ---
 
-*End of guide. Review Part 6 and the `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` markers throughout before the interview — these are the exact gaps between what the resume states and what a real interviewer will expect me to elaborate on from memory.*
-
 ## GenAI Quick-Reference Summary Table
 
 | # | Topic | Essential recall |
@@ -1129,8 +1125,8 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 | 15 | Chunking | Split documents into useful, coherent pieces; chunk size and overlap affect retrieval quality and cost |
 | 16 | Metadata and filters | Store source, document type, tenant, date, and permissions to filter retrieval correctly |
 | 17 | Grounding and citations | Base answers on retrieved sources and return citations so output can be checked |
-| 18 | Azure AI Document Intelligence | Extract text, tables, fields, and document structure from forms, PDFs, and scanned documents; prebuilt Layout/Read models return OCR text and bounding boxes |
-| 19 | Document processing pipeline | Ingest document -> extract/classify -> enrich with LLM/RAG -> validate -> send structured result downstream |
+| 18 | Azure AI Document Intelligence | Generate OCR text and document structure from forms, PDFs, and scanned documents during preprocessing; prebuilt Layout/Read models return OCR text and bounding boxes |
+| 19 | Document processing pipeline | Preprocess/OCR -> classify document -> pass OCR text and matching type template to LLM for extraction (with RAG for large documents) -> validate -> send structured result downstream |
 | 20 | Azure Functions | Event-driven processing for individual pipeline stages, often triggered by messages or storage events |
 | 21 | Service Bus | Durable enterprise queues/topics; supports retries, dead-letter queues, and pub/sub |
 | 22 | Storage Queue vs Service Bus | Storage Queue is simple; Service Bus adds topics, subscriptions, sessions, dead-lettering, and richer reliability features |
@@ -1149,3 +1145,5 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 | 35 | GreenShield pattern | Use GenAI/RAG to ground insurance document understanding and feed validated data into claims workflows |
 | 36 | DIP pattern | Use Document Intelligence, Azure OpenAI, AI Search, Functions, and Service Bus for scalable document processing |
 | 37 | Full-stack role split | React = user experience; .NET/Node = APIs/workflows; Python = AI/LLM processing; APIs connect the pieces |
+
+*End of guide. Review Part 6 and the `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` markers throughout before the interview — these are the exact gaps between what the resume states and what a real interviewer will expect me to elaborate on from memory.*
