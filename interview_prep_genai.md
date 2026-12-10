@@ -22,7 +22,7 @@ flowchart TD
     More -- Yes --> Retrieve
     More -- No --> Fields
     Fields --> Transform[Transformation webhooks<br/>map fields to required values]
-    Transform --> Validate[Validation<br/>field checks and arithmetic rules<br/>(e.g., A + B = total)]
+    Transform --> Validate["Validation<br/>field checks and arithmetic rules<br/>(e.g., A + B = total)"]
     Validate --> Post[Post-processor<br/>PII masking and appropriate storage]
     Post --> Stop([Stop])
 ```
