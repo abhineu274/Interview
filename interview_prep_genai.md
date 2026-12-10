@@ -1,5 +1,44 @@
 # Interview Preparation Guide — Abhishek Jagtap (v2)
 
+## Northern Trust — Document Intelligence Platform (DIP) Architecture
+
+The DIP processed insurance documents through an event-driven pipeline. Azure Functions handled the individual processing stages, with Azure Service Bus connecting them and moving work between stages.
+
+```mermaid
+flowchart TD
+    Start([Start: document received]) --> Prep[Preprocessing<br/>PDF conversion, page splitting, etc.]
+    Prep --> Classify[Classification<br/>identify document type]
+    Classify --> DI[Extraction<br/>Azure Document Intelligence<br/>prebuilt Read / Layout models]
+    DI --> Size{Large document?}
+    Size -- No --> Fields[Structured extraction output]
+    Size -- Yes --> Chunk[Chunk document text]
+    Chunk --> Embed[Generate embeddings<br/>text-embedding-3-large]
+    Embed --> Store[Store chunk embeddings<br/>Azure AI Search and/or Cosmos DB]
+    Store --> Retrieve[For each document field:<br/>retrieve relevant context using<br/>embedding cosine similarity]
+    Retrieve --> Prompt[Build field query from<br/>system instructions + retrieved context<br/>+ document-field query]
+    Prompt --> Generate[Generate response]
+    Generate --> Append[Append field result<br/>to output JSON]
+    Append --> More{More fields?}
+    More -- Yes --> Retrieve
+    More -- No --> Fields
+    Fields --> Transform[Transformation webhooks<br/>map fields to required values]
+    Transform --> Validate[Validation<br/>field checks and arithmetic rules<br/>(e.g., A + B = total)]
+    Validate --> Post[Post-processor<br/>PII masking and appropriate storage]
+    Post --> Stop([Stop])
+```
+
+### How the large-document RAG path worked
+
+For large documents, the advanced extraction path supplemented the standard document-processing flow with retrieval-augmented generation (RAG):
+
+1. Split the document text into chunks and create an embedding for each chunk using `text-embedding-3-large`.
+2. Store the embeddings in Azure AI Search and/or Cosmos DB.
+3. For each field to extract, use embedding similarity (cosine similarity) to retrieve the most relevant document context.
+4. Form a field-specific query using the retrieved context, system instructions, and the document-field query, then send it for a generated response.
+5. Append each response to the output JSON. Once all required fields are populated, continue through transformation, validation, and post-processing.
+
+In this flow, retrieval supplies relevant source context to the generation step; the generated field values are then checked and processed by the downstream pipeline.
+
 > Built strictly from the resume content provided. Every question is traceable to a specific line, claim, or technology in the resume. Where the resume does not give enough detail for a truthful answer, the answer is marked `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` with guidance on what to prepare.
 
 ---
@@ -150,6 +189,74 @@ Working with business teams meant understanding what data points actually matter
 **Resume Trigger:** "Integrated GenAI capabilities into enterprise insurance workflows in collaboration with engineering and business teams."
 **Why an Interviewer May Ask This:** To assess cross-functional collaboration skills alongside technical contribution.
 **Experience Type:** Directly supported by my resume; specific example needs personal preparation.
+
+### Additional GreenShield Questions
+
+### GreenShield Follow-up Chain — Turning Business Requirements into an AI Workflow
+
+**Interviewer Question:** Tell me about GreenShield and how business requirements shaped the GenAI workflow you built.
+
+**Candidate Model Answer:** GreenShield was about developing and integrating GenAI capabilities for insurance claims processing, and that meant working closely with both engineering and business teams — understanding what data points the business actually needed extracted from claims documents and what counted as accurate, usable output, then building the Azure OpenAI/RAG-based workflow around those needs.
+
+**Interviewer Follow-up 1:** What happens when the business team says the extraction "isn't accurate enough" — how do you even quantify that?
+
+**Candidate Model Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I need a real answer about how accuracy expectations were defined and measured with the business team, since "accurate enough" is subjective without a concrete process behind it.
+
+**Interviewer Follow-up 2:** Did the business requirements ever conflict with what was technically feasible with the GenAI approach you were using?
+
+**Candidate Model Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should recall a real instance of a requirement that pushed against a technical limitation (e.g., document quality, model context length, or extraction consistency) and how that was resolved or compromised on.
+
+**Interviewer Follow-up 3:** Looking back, is there a business requirement you'd push back on differently today?
+
+**Candidate Model Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — a genuine reflection question; I should have an honest, specific answer rather than claiming everything went smoothly.
+
+---
+
+### Question 28
+**Question:** I notice the GreenShield project (Dec 2025–Jun 2026) is listed under your IBM role, but your IBM title/role start date is Feb 2026, and your Neudesic role runs through Jan 2026. Can you clarify that timeline?
+
+**Model Answer:**
+`[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — this is a genuine, minor overlap in how the dates are laid out on the resume that I should be ready to clarify plainly and honestly, rather than getting caught off guard. It's likely related to Neudesic being an IBM company and a transition period between the two roles, but I should confirm the accurate real-world timeline (e.g., whether GreenShield actually started while I was still formally at Neudesic before transitioning to the IBM title) so I can explain it clearly and consistently if asked.
+
+**What the interviewer is likely expecting:** A clear, confident, non-defensive clarification of the actual employment/role timeline.
+**What details I should prepare:** The exact real dates of transition from Neudesic to IBM, and whether GreenShield began under Neudesic and continued after the move to IBM.
+
+**Key Points to Remember:**
+- This is a resume-detail question, not a technical one — answer it factually and move on.
+- Don't be defensive; a clean, brief clarification is enough.
+
+**Likely Follow-up Questions:**
+- **Follow-up Question:** So is IBM the same overall employer as Neudesic, just after an internal transition?
+  **Model Follow-up Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should confirm the actual relationship (e.g., Neudesic was acquired by / operates as part of IBM) and describe it accurately.
+
+**Resume Reference and Interview Context:**
+**Resume Trigger:** GreenShield (Dec 2025–Jun 2026) listed under "IBM — India, Senior Application Consultant, Feb 2026 – Present," while Neudesic role runs "Jan 2025 – Jan 2026."
+**Why an Interviewer May Ask This:** A careful interviewer reviewing dates closely may notice the slight inconsistency and ask for clarification.
+**Experience Type:** Reasonable follow-up based on my resume.
+
+---
+
+### Question 30
+**Question:** GreenShield is your current, live GenAI project. What makes you confident it's actually production-grade rather than a proof of concept?
+
+**Model Answer:**
+`[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — my resume describes GreenShield as developing and integrating GenAI capabilities "into enterprise insurance workflows," which implies real, in-use functionality rather than a pure prototype, but it doesn't explicitly state production deployment status. I should be ready to confirm honestly whether the work I did has shipped to production, is in a pilot/rollout phase, or is still being validated, and describe what "done" looked like for the pieces I personally built.
+
+**What the interviewer is likely expecting:** A clear, honest statement of where the project actually stands (live/production vs. pilot), not an assumption that everything on a resume is fully shipped.
+**What details I should prepare:** The actual deployment/rollout status of GreenShield and what my specific deliverables looked like when I considered them complete.
+
+**Key Points to Remember:**
+- Don't overstate production status if the reality is closer to pilot/rollout.
+- Being precise here builds credibility for every other claim on the resume.
+
+**Likely Follow-up Questions:**
+- **Follow-up Question:** How is GreenShield being used day-to-day by the business team right now?
+  **Model Follow-up Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should describe the actual current usage pattern.
+
+**Resume Reference and Interview Context:**
+**Resume Trigger:** "Integrated GenAI capabilities into enterprise insurance workflows in collaboration with engineering and business teams." (GreenShield)
+**Why an Interviewer May Ask This:** GreenShield is the most recent, currently active GenAI project — a natural place to verify real-world status versus resume phrasing.
+**Experience Type:** Reasonable follow-up based on my resume; status detail needs personal preparation.
 
 ---
 
@@ -685,30 +792,6 @@ The strongest example is DIP, the Document Intelligence Platform at Neudesic —
 
 ---
 
-### Question 28
-**Question:** I notice the GreenShield project (Dec 2025–Jun 2026) is listed under your IBM role, but your IBM title/role start date is Feb 2026, and your Neudesic role runs through Jan 2026. Can you clarify that timeline?
-
-**Model Answer:**
-`[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — this is a genuine, minor overlap in how the dates are laid out on the resume that I should be ready to clarify plainly and honestly, rather than getting caught off guard. It's likely related to Neudesic being an IBM company and a transition period between the two roles, but I should confirm the accurate real-world timeline (e.g., whether GreenShield actually started while I was still formally at Neudesic before transitioning to the IBM title) so I can explain it clearly and consistently if asked.
-
-**What the interviewer is likely expecting:** A clear, confident, non-defensive clarification of the actual employment/role timeline.
-**What details I should prepare:** The exact real dates of transition from Neudesic to IBM, and whether GreenShield began under Neudesic and continued after the move to IBM.
-
-**Key Points to Remember:**
-- This is a resume-detail question, not a technical one — answer it factually and move on.
-- Don't be defensive; a clean, brief clarification is enough.
-
-**Likely Follow-up Questions:**
-- **Follow-up Question:** So is IBM the same overall employer as Neudesic, just after an internal transition?
-  **Model Follow-up Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should confirm the actual relationship (e.g., Neudesic was acquired by / operates as part of IBM) and describe it accurately.
-
-**Resume Reference and Interview Context:**
-**Resume Trigger:** GreenShield (Dec 2025–Jun 2026) listed under "IBM — India, Senior Application Consultant, Feb 2026 – Present," while Neudesic role runs "Jan 2025 – Jan 2026."
-**Why an Interviewer May Ask This:** A careful interviewer reviewing dates closely may notice the slight inconsistency and ask for clarification.
-**Experience Type:** Reasonable follow-up based on my resume.
-
----
-
 ### Question 29
 **Question:** You moved from Intern → Consultant → Senior Consultant → Senior Application Consultant in a relatively short span, and Neudesic became "an IBM Company" along the way. Can you walk me through that progression?
 
@@ -730,30 +813,6 @@ I started as an intern at CDK Global, which turned into a full-time offer, and t
 **Resume Trigger:** Full employment history across CDK Global, Neudesic (an IBM Company), and IBM, with escalating titles.
 **Why an Interviewer May Ask This:** To understand career motivation, growth trajectory, and consistency of the narrative.
 **Experience Type:** Directly supported by my resume; motivational detail needs personal preparation.
-
----
-
-### Question 30
-**Question:** GreenShield is your current, live GenAI project. What makes you confident it's actually production-grade rather than a proof of concept?
-
-**Model Answer:**
-`[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — my resume describes GreenShield as developing and integrating GenAI capabilities "into enterprise insurance workflows," which implies real, in-use functionality rather than a pure prototype, but it doesn't explicitly state production deployment status. I should be ready to confirm honestly whether the work I did has shipped to production, is in a pilot/rollout phase, or is still being validated, and describe what "done" looked like for the pieces I personally built.
-
-**What the interviewer is likely expecting:** A clear, honest statement of where the project actually stands (live/production vs. pilot), not an assumption that everything on a resume is fully shipped.
-**What details I should prepare:** The actual deployment/rollout status of GreenShield and what my specific deliverables looked like when I considered them complete.
-
-**Key Points to Remember:**
-- Don't overstate production status if the reality is closer to pilot/rollout.
-- Being precise here builds credibility for every other claim on the resume.
-
-**Likely Follow-up Questions:**
-- **Follow-up Question:** How is GreenShield being used day-to-day by the business team right now?
-  **Model Follow-up Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should describe the actual current usage pattern.
-
-**Resume Reference and Interview Context:**
-**Resume Trigger:** "Integrated GenAI capabilities into enterprise insurance workflows in collaboration with engineering and business teams." (GreenShield)
-**Why an Interviewer May Ask This:** GreenShield is the most recent, currently active GenAI project — a natural place to verify real-world status versus resume phrasing.
-**Experience Type:** Reasonable follow-up based on my resume; status detail needs personal preparation.
 
 ---
 
@@ -799,24 +858,6 @@ I started as an intern at CDK Global, which turned into a full-time offer, and t
 
 ---
 
-### Chain 3 — GreenShield: Turning Business Requirements into an AI Workflow
-
-**Interviewer Question:** Tell me about GreenShield and how business requirements shaped the GenAI workflow you built.
-
-**Candidate Model Answer:** GreenShield was about developing and integrating GenAI capabilities for insurance claims processing, and that meant working closely with both engineering and business teams — understanding what data points the business actually needed extracted from claims documents and what counted as accurate, usable output, then building the Azure OpenAI/RAG-based workflow around those needs.
-
-**Interviewer Follow-up 1:** What happens when the business team says the extraction "isn't accurate enough" — how do you even quantify that?
-
-**Candidate Model Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I need a real answer about how accuracy expectations were defined and measured with the business team, since "accurate enough" is subjective without a concrete process behind it.
-
-**Interviewer Follow-up 2:** Did the business requirements ever conflict with what was technically feasible with the GenAI approach you were using?
-
-**Candidate Model Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should recall a real instance of a requirement that pushed against a technical limitation (e.g., document quality, model context length, or extraction consistency) and how that was resolved or compromised on.
-
-**Interviewer Follow-up 3:** Looking back, is there a business requirement you'd push back on differently today?
-
-**Candidate Model Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — a genuine reflection question; I should have an honest, specific answer rather than claiming everything went smoothly.
-
 ---
 
 ## Part 5: Question Prioritization
@@ -834,7 +875,7 @@ Significant prior projects, deeper GenAI detail, and well-evidenced skills.
 - Q10, Q11, Q12 — DIP cross-stack integration, Document Intelligence/Functions specifics, failure handling
 - Q13, Q14, Q15, Q16 — Healthcare Staffing Platform
 - Q18, Q19, Q20, Q21, Q22 — Strong-evidence skills (Azure OpenAI/RAG, Service Bus, Azure AI Search, React/.NET, Python)
-- Chain 3 — GreenShield business/engineering collaboration deep dive
+- GreenShield follow-up chain — business/engineering collaboration deep dive
 - Q29 — Career progression narrative
 
 ### Tier 3 — Possible Follow-ups
@@ -941,7 +982,7 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 - **Q7 / Chain 1 (DIP — Led Service Bus migration):** Strongest ownership claim on the resume; expect drill-down into cutover mechanics, specific Service Bus features, and outcome validation.
 - **Q8 / Q12 (DIP — Pipeline design and failure handling):** "Designed" and "reliability" claims invite deeper architecture-level follow-ups.
 - **Q2 / Q9 / Chain 2 (RAG and LLM integration in GreenShield/DIP):** Technical RAG questions tend to cascade into chunking, retrieval quality, and failure-mode follow-ups.
-- **Q5 / Chain 3 (GreenShield business collaboration):** Interviewers often keep probing collaboration claims until they find a concrete example of influence or friction.
+- **Q5 / GreenShield follow-up chain (business collaboration):** Interviewers often keep probing collaboration claims until they find a concrete example of influence or friction.
 - **Q28 (Timeline overlap):** A detail-oriented interviewer noticing the GreenShield/IBM date overlap may keep probing until the explanation is fully clear and consistent.
 
 ### 4. Areas Where My Resume Has Limited Detail
