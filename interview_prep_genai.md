@@ -277,16 +277,17 @@ Python was the natural fit for the AI/GenAI side — things like the document pr
 **Question:** Azure AI Document Intelligence and Azure Functions are both listed as DIP technologies alongside Azure AI Search and Azure OpenAI. How did those specifically fit into the pipeline?
 
 **Model Answer:**
-Azure AI Document Intelligence was the piece handling the lower-level extraction from the raw documents — things like recognizing structure, fields, and text from forms or scanned content — before that output fed into further classification and LLM-based understanding. Azure Functions was used to orchestrate discrete steps of the pipeline — event-driven pieces triggered as documents moved through stages, especially once Service Bus was handling the messaging between those stages. So Document Intelligence handled the raw extraction layer, Azure OpenAI/RAG handled the deeper understanding layer, and Functions tied the stages together.
+For OCR and document extraction in DIP, we used Azure AI Document Intelligence with the prebuilt Layout and/or Read models. Those models gave us clean OCR text from PDFs and scanned documents, along with page elements and bounding-box coordinates for the extracted content. I used that OCR output and structure for the downstream classification and LLM-based document understanding steps. Azure Functions orchestrated the discrete pipeline stages — event-driven processing triggered as documents moved through the pipeline, especially after Service Bus was added as the messaging layer. Document Intelligence handled OCR and structural extraction, Azure OpenAI/RAG handled deeper understanding, and Functions tied the stages together.
 
 **Key Points to Remember:**
-- Document Intelligence = raw structural/field extraction from documents.
+- Document Intelligence = OCR plus structural/text extraction from documents using prebuilt Read/Layout models.
+- Bounding boxes = spatial coordinates for OCR elements, useful for traceability and page-level context.
 - Azure OpenAI/RAG = deeper contextual understanding beyond structural extraction.
 - Azure Functions = orchestration/glue between pipeline stages, event-driven off Service Bus.
 
 **Likely Follow-up Questions:**
 - **Follow-up Question:** Did you use pre-built models in Document Intelligence, or train/customize any models for these specific claim documents?
-  **Model Follow-up Answer:** `[CUSTOMIZE WITH YOUR ACTUAL EXPERIENCE]` — I should confirm whether prebuilt models were sufficient or whether a custom model was trained for claim-specific document layouts.
+  **Model Follow-up Answer:** For OCR generation, we used Azure Document Intelligence's prebuilt Layout/Read models. That gave us accurate OCR text and bounding boxes, so we did not need to state that a custom OCR model was used unless that was actually done for a separate document type or field-extraction need.
 
 **Resume Reference and Interview Context:**
 **Resume Trigger:** "Technologies: ...Azure AI Search, Azure AI Document Intelligence, Azure Functions, Azure Service Bus..." (DIP).
@@ -1010,7 +1011,7 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 
 **10. Service-Level Depth**
 **Question:** Azure AI Document Intelligence and Azure Functions are both listed for DIP — how did those fit into the pipeline?
-**Model Answer:** Document Intelligence handled the lower-level extraction of structure and fields from raw documents, while Azure Functions orchestrated discrete pipeline steps, event-driven off Service Bus, tying the extraction, LLM understanding, and downstream stages together.
+**Model Answer:** Document Intelligence used the prebuilt Layout/Read models to generate clean OCR text and bounding boxes for PDFs and scanned documents. Azure Functions then orchestrated the pipeline stages, event-driven off Service Bus, and passed the extracted content into classification, LLM understanding, and downstream processing.
 *(Full detail: see Q11.)*
 
 **11. Cross-Stack Integration**
@@ -1087,7 +1088,7 @@ The full Question → Model Answer → Key Points → Follow-ups → Resume Refe
 | 15 | Chunking | Split documents into useful, coherent pieces; chunk size and overlap affect retrieval quality and cost |
 | 16 | Metadata and filters | Store source, document type, tenant, date, and permissions to filter retrieval correctly |
 | 17 | Grounding and citations | Base answers on retrieved sources and return citations so output can be checked |
-| 18 | Azure AI Document Intelligence | Extract text, tables, fields, and document structure from forms, PDFs, and scanned documents |
+| 18 | Azure AI Document Intelligence | Extract text, tables, fields, and document structure from forms, PDFs, and scanned documents; prebuilt Layout/Read models return OCR text and bounding boxes |
 | 19 | Document processing pipeline | Ingest document -> extract/classify -> enrich with LLM/RAG -> validate -> send structured result downstream |
 | 20 | Azure Functions | Event-driven processing for individual pipeline stages, often triggered by messages or storage events |
 | 21 | Service Bus | Durable enterprise queues/topics; supports retries, dead-letter queues, and pub/sub |
